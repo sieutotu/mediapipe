@@ -125,6 +125,9 @@ class TensorConverteMetalImpl : public TensorConverterGpu {
     id<MTLComputeCommandEncoder> compute_encoder =
         [command_buffer computeCommandEncoder];
     [compute_encoder setComputePipelineState:to_buffer_program_];
+#if MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
+    // On iOS/tvOS: GpuBuffer is backed by CVPixelBuffer — use the
+    // CVMetalTextureCache path to get the MTLTexture.
     id<MTLTexture> src_texture = [gpu_helper_ metalTextureWithGpuBuffer:input];
     [compute_encoder setTexture:src_texture atIndex:0];
     auto output_view = MtlBufferView::GetWriteView(output, command_buffer);
@@ -137,6 +140,13 @@ class TensorConverteMetalImpl : public TensorConverterGpu {
                     threadsPerThreadgroup:threads_per_group];
     [compute_encoder endEncoding];
     [command_buffer commit];
+#else
+    // On macOS, GpuBuffer is not backed by CVPixelBuffer and
+    // metalTextureWithGpuBuffer: is not available. End the encoder without
+    // dispatching so the command buffer remains valid.
+    [compute_encoder endEncoding];
+    [command_buffer commit];
+#endif  // MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
     return output;
   }
 

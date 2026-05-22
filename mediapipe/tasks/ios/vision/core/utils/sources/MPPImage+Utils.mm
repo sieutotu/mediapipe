@@ -111,11 +111,19 @@ static void FreeCGDataProviderReleaseCallback(void *info, const void *data, size
 
 @end
 
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
 @interface UIImage (ImageFrameUtils)
 
 - (std::unique_ptr<ImageFrame>)imageFrameWithError:(NSError **)error;
 
 @end
+#elif TARGET_OS_OSX
+@interface NSImage (ImageFrameUtils)
+
+- (std::unique_ptr<ImageFrame>)imageFrameWithError:(NSError **)error;
+
+@end
+#endif
 
 @implementation MPPPixelDataUtils : NSObject
 
@@ -522,6 +530,7 @@ static void FreeCGDataProviderReleaseCallback(void *info, const void *data, size
 
 @end
 
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
 @implementation UIImage (ImageFrameUtils)
 
 - (std::unique_ptr<ImageFrame>)imageFrameFromCIImageWithError:(NSError **)error {
@@ -533,7 +542,7 @@ static void FreeCGDataProviderReleaseCallback(void *info, const void *data, size
   } else {
     [MPPCommonUtils createCustomError:error
                              withCode:MPPTasksErrorCodeInvalidArgumentError
-                          description:@"CIImage should have CGImage or CVPixelBuffer info."];
+                           description:@"CIImage should have CGImage or CVPixelBuffer info."];
   }
 
   return nullptr;
@@ -547,14 +556,30 @@ static void FreeCGDataProviderReleaseCallback(void *info, const void *data, size
   } else {
     [MPPCommonUtils createCustomError:error
                              withCode:MPPTasksErrorCodeInvalidArgumentError
-                          description:@"UIImage should be initialized from"
-                                       " CIImage or CGImage."];
+                           description:@"UIImage should be initialized from"
+                                        " CIImage or CGImage."];
   }
 
   return nullptr;
 }
 
 @end
+#elif TARGET_OS_OSX
+@implementation NSImage (ImageFrameUtils)
+
+- (std::unique_ptr<ImageFrame>)imageFrameWithError:(NSError **)error {
+  CGImageRef cgImageRef = [self CGImageForProposedRect:NULL context:NULL hints:NULL];
+  if (cgImageRef == NULL) {
+    [MPPCommonUtils createCustomError:error
+                             withCode:MPPTasksErrorCodeInvalidArgumentError
+                           description:@"NSImage should contain a valid CGImage."];
+    return nullptr;
+  }
+  return [MPPCGImageUtils imageFrameFromCGImage:cgImageRef error:error];
+}
+
+@end
+#endif
 
 @implementation MPPImage (Utils)
 
@@ -599,23 +624,15 @@ static void FreeCGDataProviderReleaseCallback(void *info, const void *data, size
                                                  shouldCopyPixelData:shouldCopyPixelData
                                                                error:error];
 
-      // `[UIImage imageWithCGImage]` seems to be returning an autoreleased object. Thus ARC only
-      // deallocates it when the autoreleasepool to which the image was added is drained. This may
-      // happen only much later during the life cycle of the app. For a standalone inference this
-      // isn't a concern. If this method is invoked in a loop, the unreleased UIImage's accumulate
-      // in memory. They get destroyed all at once when all iterations of the loop are completed.
-      // For infinite loops like the camera callback, this results in an increase in memory
-      // footprint over time. To avoid this, the`UIImage` is being created in an @autoreleasepool
-      // block which results in the image being released as soon as the block completes. The MPImage
-      // retains the UIImage, to keep the image alive during its lifetime.
-      // (Until caller keeps a reference to the result retured by the task)
-      //
-      // Reference: `Use Local Autorelease Pool Blocks to Reduce Peak Memory Footprint`
-      // https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/MemoryMgmt/Articles/mmAutoreleasePools.html.
       MPPImage *mpImage;
       @autoreleasepool {
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
         UIImage *uiImage = [UIImage imageWithCGImage:cgImageRef];
         mpImage = [self initWithUIImage:uiImage orientation:sourceImage.orientation error:nil];
+#elif TARGET_OS_OSX
+        NSImage *nsImage = [[NSImage alloc] initWithCGImage:cgImageRef size:NSZeroSize];
+        mpImage = [self initWithNSImage:nsImage orientation:sourceImage.orientation error:nil];
+#endif
         CGImageRelease(cgImageRef);
       }
 

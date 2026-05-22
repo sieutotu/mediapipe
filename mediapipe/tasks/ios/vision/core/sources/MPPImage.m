@@ -20,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @implementation MPPImage
 
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
 - (nullable instancetype)initWithUIImage:(UIImage *)image error:(NSError **)error {
   return [self initWithUIImage:image orientation:image.imageOrientation error:error];
 }
@@ -51,6 +52,40 @@ NS_ASSUME_NONNULL_BEGIN
   }
   return self;
 }
+#elif TARGET_OS_OSX
+- (nullable instancetype)initWithNSImage:(NSImage *)image error:(NSError **)error {
+  return [self initWithNSImage:image orientation:UIImageOrientationUp error:error];
+}
+
+- (nullable instancetype)initWithNSImage:(NSImage *)image
+                             orientation:(UIImageOrientation)orientation
+                                   error:(NSError **)error {
+  if (image == nil) {
+    [MPPCommonUtils createCustomError:error
+                             withCode:MPPTasksErrorCodeInvalidArgumentError
+                          description:@"Image cannot be nil."];
+    return nil;
+  }
+
+  CGImageRef cgImage = [image CGImageForProposedRect:NULL context:NULL hints:NULL];
+  if (cgImage == NULL) {
+    [MPPCommonUtils createCustomError:error
+                             withCode:MPPTasksErrorCodeInvalidArgumentError
+                          description:@"Image does not have a valid underlying CGImage."];
+    return nil;
+  }
+
+  self = [super init];
+  if (self) {
+    _imageSourceType = MPPImageSourceTypeImage;
+    _orientation = orientation;
+    _image = image;
+    _width = CGImageGetWidth(cgImage);
+    _height = CGImageGetHeight(cgImage);
+  }
+  return self;
+}
+#endif
 
 - (nullable instancetype)initWithPixelBuffer:(CVPixelBufferRef)pixelBuffer error:(NSError **)error {
   return [self initWithPixelBuffer:pixelBuffer orientation:UIImageOrientationUp error:error];

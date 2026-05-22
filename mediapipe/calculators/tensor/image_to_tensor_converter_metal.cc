@@ -368,6 +368,7 @@ class ImageToTensorMetalConverter : public ImageToTensorConverter {
     MP_RETURN_IF_ERROR(ValidateTensorShape(output_shape));
 
     @autoreleasepool {
+#if MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
       id<MTLTexture> texture =
           [metal_helper_ metalTextureWithGpuBuffer:input.GetGpuBuffer()];
 
@@ -388,6 +389,13 @@ class ImageToTensorMetalConverter : public ImageToTensorConverter {
           command_buffer, buffer_view.buffer()));
       [command_buffer commit];
       return absl::OkStatus();
+#else
+      // On macOS, GpuBuffer is not CVPixelBuffer-backed; this Metal GPU
+      // converter is not supported. Callers should use the CPU path.
+      return absl::UnimplementedError(
+          "ImageToTensorMetalConverter is not supported on macOS (no "
+          "CVPixelBuffer-backed GpuBuffer).");
+#endif  // MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
     }
   }
 

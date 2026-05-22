@@ -233,6 +233,12 @@ absl::StatusOr<std::unique_ptr<Image>>
 TensorsToSegmentationMetalConverter::Convert(const Tensor& input_tensor,
                                              int output_width,
                                              int output_height) {
+#if !MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
+  // On macOS, GpuBuffer is not CVPixelBuffer-backed and
+  // metalTextureWithGpuBuffer: is not available.
+  return absl::UnimplementedError(
+      "TensorsToSegmentationMetalConverter is not supported on macOS.");
+#else
   std::unique_ptr<Image> output_image_mask;
 
   MP_RETURN_IF_ERROR(gpu_helper_.RunInGlContext([this, &input_tensor,
@@ -305,6 +311,7 @@ TensorsToSegmentationMetalConverter::Convert(const Tensor& input_tensor,
     return absl::OkStatus();
   }));
   return output_image_mask;
+#endif  // MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
 }
 
 }  // namespace

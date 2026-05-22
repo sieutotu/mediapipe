@@ -13,7 +13,11 @@
 // limitations under the License.
 
 #import <Foundation/Foundation.h>
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
 #import <UIKit/UIKit.h>
+#else
+#import <CoreGraphics/CoreGraphics.h>
+#endif
 
 #import "mediapipe/tasks/ios/core/sources/MPPTaskRunner.h"
 #import "mediapipe/tasks/ios/vision/core/sources/MPPImage.h"

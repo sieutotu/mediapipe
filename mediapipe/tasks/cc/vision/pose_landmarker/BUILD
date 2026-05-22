@@ -170,3 +170,21 @@ cc_library(
     name = "pose_topology",
     hdrs = ["pose_topology.h"],
 )
+
+cc_binary(
+    name = "libmediapipe_ffi.dylib",
+    srcs = ["pose_landmarker_ffi.cc"],
+    copts = ["-fvisibility=hidden"],
+    additional_linker_inputs = [":exports.txt"],
+    linkopts = [
+        "-Wl,-install_name,@rpath/libmediapipe_ffi.dylib",
+        "-Wl,-exported_symbols_list,$(location :exports.txt)",
+        "-fvisibility=hidden",
+    ],
+    linkshared = True,
+    deps = [
+        ":pose_landmarker",
+        "//mediapipe/framework/formats:image_frame",
+        "//mediapipe/framework/formats:image",
+    ],
+)
