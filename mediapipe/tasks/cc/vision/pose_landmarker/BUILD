@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+load("//mediapipe/tasks/ios:ios_build_rules.bzl", "mediapipe_static_xcframework")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
@@ -188,4 +189,32 @@ cc_binary(
         "//mediapipe/framework/formats:image",
         "//mediapipe/tasks/cc/core:base_options",
     ],
+)
+
+# ── iOS ────────────────────────────────────────────────────────────────────
+#
+# iOS cannot load a loose .dylib the way macOS does, so the same wrapper ships
+# as a static xcframework linked into the app binary. Dart then reaches the
+# symbols with `DynamicLibrary.process()` — no file, no @rpath, nothing to
+# codesign separately.
+cc_library(
+    name = "pose_landmarker_ffi_lib",
+    srcs = ["pose_landmarker_ffi.cc"],
+    # Nothing inside the app references these C symbols — only Dart does, by
+    # name, at runtime. Without alwayslink the linker drops the whole object
+    # file and `lookup('detect_pose')` throws. The app side needs the matching
+    # half: -Wl,-u,_detect_pose (or -force_load) in Other Linker Flags.
+    alwayslink = 1,
+    deps = [
+        ":pose_landmarker",
+        "//mediapipe/framework/formats:image",
+        "//mediapipe/framework/formats:image_frame",
+        "//mediapipe/tasks/cc/core:base_options",
+    ],
+)
+
+mediapipe_static_xcframework(
+    name = "MediaPipePoseFFI",
+    bundle_name = "MediaPipePoseFFI",
+    deps = [":pose_landmarker_ffi_lib"],
 )
