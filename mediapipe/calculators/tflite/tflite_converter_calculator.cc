@@ -452,6 +452,7 @@ absl::Status TfLiteConverterCalculator::ProcessGPU(CalculatorContext* cc) {
       cc->Inputs().Tag(kGpuBufferTag).Get<mediapipe::GpuBuffer>();
   id<MTLCommandBuffer> command_buffer = [gpu_helper_ commandBuffer];
 
+#if MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
   id<MTLTexture> src_texture = [gpu_helper_ metalTextureWithGpuBuffer:input];
   command_buffer.label = @"TfLiteConverterCalculatorConvertAndBlit";
   id<MTLComputeCommandEncoder> compute_encoder =
@@ -483,6 +484,13 @@ absl::Status TfLiteConverterCalculator::ProcessGPU(CalculatorContext* cc) {
   cc->Outputs()
       .Tag(kTensorsGpuTag)
       .Add(output_tensors.release(), cc->InputTimestamp());
+#else
+  // On macOS, GpuBuffer is not CVPixelBuffer-backed;
+  // metalTextureWithGpuBuffer: is not available.
+  [command_buffer commit];
+  RET_CHECK_FAIL() << "Metal GPU processing via CVPixelBuffer is not "
+                      "supported on macOS.";
+#endif  // MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
 #else
   RET_CHECK_FAIL() << "GPU processing is not enabled.";
 #endif  // MEDIAPIPE_TFLITE_GL_INFERENCE

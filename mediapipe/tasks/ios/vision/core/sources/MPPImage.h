@@ -16,13 +16,31 @@
 
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
 #import <UIKit/UIKit.h>
+#elif TARGET_OS_OSX
+#import <AppKit/AppKit.h>
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
+#if TARGET_OS_OSX
+typedef NS_ENUM(NSInteger, UIImageOrientation) {
+    UIImageOrientationUp = 0,            // default orientation
+    UIImageOrientationDown = 1,          // 180 deg rotation
+    UIImageOrientationLeft = 2,          // 90 deg CCW
+    UIImageOrientationRight = 3,         // 90 deg CW
+    UIImageOrientationUpMirrored = 4,    // horizontal flip
+    UIImageOrientationDownMirrored = 5,  // horizontal flip + 180 deg rotation
+    UIImageOrientationLeftMirrored = 6,  // horizontal flip + 90 deg CCW
+    UIImageOrientationRightMirrored = 7, // horizontal flip + 90 deg CW
+};
+#endif
+
 /** Types of image sources. */
 typedef NSInteger MPPImageSourceType NS_TYPED_ENUM NS_SWIFT_NAME(MPImageSourceType);
-/** Image source is a `UIImage`. */
+/** Image source is a `UIImage` (or `NSImage` on macOS). */
 static const MPPImageSourceType MPPImageSourceTypeImage = 0;
 /** Image source is a `CVPixelBuffer`. */
 static const MPPImageSourceType MPPImageSourceTypePixelBuffer = 1;
@@ -41,9 +59,10 @@ NS_SWIFT_NAME(MPImage)
 
 /**
  * The display orientation of the image. If `imageSourceType` is `.image`, the
- * default value is `image.imageOrientation`; otherwise the default value is
- * `UIImage.Orientation.up`. If the `MPImage` is being used as input for any MediaPipe vision tasks
- * and is set to any orientation other than `UIImage.Orientation.up`, inference will be performed on
+ * default value is `image.imageOrientation` (or `UIImageOrientationUp` on macOS);
+ * otherwise the default value is `UIImageOrientationUp`.
+ * If the `MPImage` is being used as input for any MediaPipe vision tasks
+ * and is set to any orientation other than `UIImageOrientationUp`, inference will be performed on
  * a rotated copy of the image according to the orientation.
  */
 @property(nonatomic, readonly) UIImageOrientation orientation;
@@ -52,7 +71,11 @@ NS_SWIFT_NAME(MPImage)
 @property(nonatomic, readonly) MPPImageSourceType imageSourceType;
 
 /** The source image. `nil` if `imageSourceType` is not `.image`. */
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
 @property(nonatomic, readonly, nullable) UIImage *image;
+#elif TARGET_OS_OSX
+@property(nonatomic, readonly, nullable) NSImage *image;
+#endif
 
 /** The source pixel buffer. `nil` if ``imageSourceType`` is not `.pixelBuffer`. */
 @property(nonatomic, readonly, nullable) CVPixelBufferRef pixelBuffer;
@@ -60,6 +83,7 @@ NS_SWIFT_NAME(MPImage)
 /** The source sample buffer. `nil` if ``imageSourceType`` is not `.sampleBuffer`. */
 @property(nonatomic, readonly, nullable) CMSampleBufferRef sampleBuffer;
 
+#if TARGET_OS_IOS || TARGET_OS_TV || TARGET_OS_VISION
 /**
  * Initializes an `MPImage` object with the given `UIImage`.
  *
@@ -101,6 +125,36 @@ NS_SWIFT_NAME(MPImage)
 - (nullable instancetype)initWithUIImage:(UIImage *)image
                              orientation:(UIImageOrientation)orientation
                                    error:(NSError **)error NS_DESIGNATED_INITIALIZER;
+#elif TARGET_OS_OSX
+/**
+ * Initializes an `MPImage` object with the given `NSImage`.
+ *
+ * The orientation of the newly created `MPImage` will be `UIImageOrientationUp`.
+ *
+ * @param image The image to use as the source. It must contain a valid underlying CGImage.
+ * @param error An optional error parameter populated when there is an error in initializing the
+ * `MPImage`.
+ *
+ * @return A new `MPImage` instance with the given image as the source. `nil` if the given
+ * `image` is `nil` or invalid.
+ */
+- (nullable instancetype)initWithNSImage:(NSImage *)image error:(NSError **)error;
+
+/**
+ * Initializes an `MPImage` object with the given `NSImage` and orientation.
+ *
+ * @param image The image to use as the source. It must contain a valid underlying CGImage.
+ * @param orientation The display orientation of the image.
+ * @param error An optional error parameter populated when there is an error in initializing the
+ *     `MPImage`.
+ *
+ * @return A new `MPImage` instance with the given image as the source. `nil` if the given
+ *     `image` is `nil` or invalid.
+ */
+- (nullable instancetype)initWithNSImage:(NSImage *)image
+                              orientation:(UIImageOrientation)orientation
+                                    error:(NSError **)error NS_DESIGNATED_INITIALIZER;
+#endif
 
 /**
  * Initializes an `MPImage` object with the given pixel buffer.

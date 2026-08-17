@@ -326,6 +326,7 @@ absl::Status TensorsToImageCalculator::MetalProcess(CalculatorContext* cc) {
   mediapipe::GpuBuffer output =
       [gpu_helper_ mediapipeGpuBufferWithWidth:tensor_width
                                         height:tensor_height];
+#if MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
   id<MTLTexture> dst_texture = [gpu_helper_ metalTextureWithGpuBuffer:output];
   [compute_encoder setTexture:dst_texture atIndex:1];
 
@@ -339,6 +340,14 @@ absl::Status TensorsToImageCalculator::MetalProcess(CalculatorContext* cc) {
   [command_buffer waitUntilCompleted];
   kOutputImage(cc).Send(Image(output));
   return absl::OkStatus();
+#else
+  // On macOS, GpuBuffer is not CVPixelBuffer-backed;
+  // metalTextureWithGpuBuffer: is not available.
+  [compute_encoder endEncoding];
+  [command_buffer commit];
+  return absl::UnimplementedError(
+      "TensorsToImageCalculator Metal path is not supported on macOS.");
+#endif  // MEDIAPIPE_GPU_BUFFER_USE_CV_PIXEL_BUFFER
 }
 
 absl::Status TensorsToImageCalculator::MetalSetup(CalculatorContext* cc) {
