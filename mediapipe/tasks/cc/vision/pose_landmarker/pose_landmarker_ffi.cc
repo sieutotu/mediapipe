@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "mediapipe/tasks/cc/core/base_options.h"
 #include "mediapipe/tasks/cc/vision/pose_landmarker/pose_landmarker.h"
 #include "mediapipe/framework/formats/image_frame.h"
 #include "mediapipe/framework/formats/image.h"
@@ -26,16 +27,28 @@ struct FfiPoseLandmarkerResult {
     FfiPoseLandmark* pose_world_landmarks;  // Array of size num_poses * 33
 };
 
+// delegate: 0 = CPU, 1 = GPU.
+//
+// Left unset, BaseOptions defaults to CPU (see base_options.h), which is why
+// every FFI caller has been running on CPU even though GPU support is compiled
+// in. GPU is real on iOS, where GpuBuffer is CVPixelBuffer backed and the Metal
+// path is intact; on macOS the Metal converters in this tree bail out to CPU on
+// purpose, so asking for GPU there buys nothing.
 EXPORT void* create_pose_landmarker(
     const char* model_path,
     int running_mode, // 0 = IMAGE, 1 = VIDEO
     float min_pose_detection_confidence,
     float min_pose_presence_confidence,
     float min_tracking_confidence,
-    int num_poses) {
+    int num_poses,
+    int delegate) {
     
     auto options = std::make_unique<mediapipe::tasks::vision::pose_landmarker::PoseLandmarkerOptions>();
     options->base_options.model_asset_path = model_path;
+    options->base_options.delegate =
+        delegate == 1
+            ? mediapipe::tasks::core::BaseOptions::Delegate::GPU
+            : mediapipe::tasks::core::BaseOptions::Delegate::CPU;
     
     if (running_mode == 1) {
         options->running_mode = mediapipe::tasks::vision::core::RunningMode::VIDEO;

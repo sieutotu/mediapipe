@@ -186,5 +186,6 @@ cc_binary(
         ":pose_landmarker",
         "//mediapipe/framework/formats:image_frame",
         "//mediapipe/framework/formats:image",
+        "//mediapipe/tasks/cc/core:base_options",
     ],
 )
