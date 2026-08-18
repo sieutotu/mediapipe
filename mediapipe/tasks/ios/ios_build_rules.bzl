@@ -7,6 +7,9 @@ load(
     "MPP_TASK_MINIMUM_OS_VERSION",
 )
 
+# Matches MACOSX_DEPLOYMENT_TARGET in the Flutter app's macos/Runner project.
+MPP_TASK_MINIMUM_MACOS_VERSION = "13.0"
+
 def _dummy_objc_library(name):
     """Creates a dummy objc_library with a single dummy source file.
 
@@ -63,6 +66,13 @@ def mediapipe_static_xcframework(name, **kwargs):
             "ios": MPP_TASK_MINIMUM_OS_VERSION,
         }
 
+        # A caller that asked for macOS slices needs a macOS deployment target
+        # too, or apple_static_xcframework rejects the platform. Only added
+        # when macOS was actually requested, so the iOS-only frameworks are
+        # unaffected.
+        if "macos" in kwargs:
+            kwargs["minimum_os_versions"]["macos"] = MPP_TASK_MINIMUM_MACOS_VERSION
+
     public_hdrs = kwargs.get("public_hdrs", [])
 
     if not public_hdrs:
@@ -82,6 +92,11 @@ def mediapipe_static_xcframework(name, **kwargs):
     # 1. Build for a single architecture with headers
     kwargs_single = dict(kwargs)
     kwargs_single["ios"] = {"simulator": ["x86_64"]}
+
+    # The single-arch pass exists only to produce headers, so drop the extra
+    # platforms; building them twice doubles the cost for a copy of the same
+    # headers.
+    kwargs_single.pop("macos", None)
     kwargs_single["bundle_name"] = kwargs.get("bundle_name", name) + "_single"
     single_arch_name = name + "_single_arch_with_hdrs"
 

@@ -287,10 +287,19 @@ mediapipe_static_xcframework(
 
 mediapipe_static_xcframework(
     name = "MediaPipeTasksVision_framework",
+    avoid_deps = CALCULATORS_AND_GRAPHS,
     bundle_format = "framework",
     bundle_id = "com.google.mediapipe.tasks.vision",
     bundle_name = "MediaPipeTasksVision",
+    deps = [":MediaPipeTasksVisionMac"],
     infoplists = [":empty.plist"],
+    # macOS slices so the Flutter app can use the same Swift API here as on
+    # iOS, instead of reaching MediaPipe through the C FFI dylib. The ObjC
+    # layer already builds for macOS (see MPPImage.h's TARGET_OS_OSX branch).
+    macos = [
+        "arm64",
+        "x86_64",
+    ],
     public_hdrs = [
         ":MPPBaseOptions.h",
         ":MPPCategory.h",
@@ -348,6 +357,14 @@ mediapipe_static_xcframework(
 mediapipe_static_xcframework(
     name = "MediaPipeTaskGraphs_library",
     bundle_name = "MediaPipeTaskGraphs_library",
+    # macOS slices, matching MediaPipeTasksVision_framework. This library is the
+    # one the app force loads: `MediaPipeTaskGraphs` is `alwayslink = 1`, but
+    # that attribute does not survive packaging as a prebuilt archive, so the
+    # calculator registrations have to be kept alive with -force_load instead.
+    macos = [
+        "arm64",
+        "x86_64",
+    ],
     deps = [":MediaPipeTaskGraphs"],
 )
 

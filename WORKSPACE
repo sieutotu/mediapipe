@@ -513,10 +513,23 @@ new_local_repository(
 new_local_repository(
     name = "macos_opencv",
     build_file = "@//third_party:opencv_macos.BUILD",
-    # For local MacOS builds, the path should point to an opencv@3 installation.
-    # If you edit the path here, you will also need to update the corresponding
-    # prefix in "opencv_macos.BUILD".
-    path = "/opt/homebrew",  # e.g. /usr/local/Cellar for HomeBrew
+    # A universal *static* OpenCV, not the Homebrew install.
+    #
+    # libmediapipe_ffi.dylib ships inside the app, so it must not depend on
+    # /opt/homebrew at runtime — linking Homebrew's .dylib files leaves exactly
+    # that dependency and the library then fails to load on every machine
+    # without an identical Homebrew install. This tree holds fat .a archives
+    # (arm64 + x86_64) so one path serves both --config=darwin_arm64 and
+    # --config=darwin_x86_64.
+    #
+    # Rebuild it with build_opencv_static.sh; note --override_repository cannot
+    # be used instead, because it replaces the repo with a local_repository and
+    # drops the build_file above.
+    #
+    # Bazel needs a literal absolute path here, so this one is machine specific
+    # and has to be edited after running build_opencv_static.sh on a new
+    # checkout — the same way upstream hardcodes /opt/homebrew.
+    path = "/Users/sega/opencv_static_universal",
 )
 
 new_local_repository(

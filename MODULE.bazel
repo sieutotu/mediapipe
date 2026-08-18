@@ -61,6 +61,15 @@ archive_override(
     urls = ["https://github.com/protocolbuffers/protobuf/archive/refs/tags/v6.31.1.zip"],
 )
 
+# Makes apple_support's Apple CC toolchain addressable from this repo, so
+# `.bazelrc` can put it ahead of the default macOS cc toolchain with
+# `--extra_toolchains`. apple_support already registers it, but registration
+# from a dependency loses to the default toolchain during resolution, and
+# objc_library then fails with "Compiling objc_library targets requires the
+# Apple CC toolchain" — which is every Metal/GPU dep on Apple.
+apple_cc_configure = use_extension("@build_bazel_apple_support//crosstool:setup.bzl", "apple_cc_configure_extension")
+use_repo(apple_cc_configure, "local_config_apple_cc_toolchains")
+
 python = use_extension("@rules_python_bzlmod//python/extensions:python.bzl", "python")
 python.toolchain(
     ignore_root_user_error = True,

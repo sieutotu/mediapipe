@@ -35,24 +35,64 @@ exports_files(["LICENSE"])
 # "include/opencv4/opencv2/**/*.h*" and the include prefix needs to be set to
 # "include/opencv4".
 
-PREFIX = "opt/opencv"
+# Two layouts are supported, and which one is in play depends on whether
+# `macos_opencv` was pointed somewhere else with --override_repository:
+#
+#  * Homebrew (the WORKSPACE default, /opt/homebrew): shared .dylib under
+#    opt/opencv/lib. Fine for local tools, but anything linked against it
+#    carries a runtime dependency on a Homebrew path, so a shipped artifact
+#    built this way dies on any machine without that exact install.
+#  * A cmake install tree built with BUILD_SHARED_LIBS=OFF: static .a directly
+#    under lib/, plus OpenCV's bundled 3rdparty archives. This is what
+#    libmediapipe_ffi.dylib must use — see build_and_sign_dylib.sh.
+#
+# Globbing both keeps one BUILD file working for either, since `glob` simply
+# drops the patterns that match nothing.
+BREW_PREFIX = "opt/opencv"
 
 cc_library(
     name = "opencv",
     srcs = glob(
         [
-            paths.join(PREFIX, "lib/libopencv_core.dylib"),
-            paths.join(PREFIX, "lib/libopencv_calib3d.dylib"),
-            paths.join(PREFIX, "lib/libopencv_features2d.dylib"),
-            paths.join(PREFIX, "lib/libopencv_highgui.dylib"),
-            paths.join(PREFIX, "lib/libopencv_imgcodecs.dylib"),
-            paths.join(PREFIX, "lib/libopencv_imgproc.dylib"),
-            paths.join(PREFIX, "lib/libopencv_video.dylib"),
-            paths.join(PREFIX, "lib/libopencv_videoio.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_core.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_calib3d.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_features2d.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_highgui.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_imgcodecs.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_imgproc.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_video.dylib"),
+            paths.join(BREW_PREFIX, "lib/libopencv_videoio.dylib"),
+            # Static cmake install. The 3rdparty archives (libjpeg-turbo,
+            # libpng, zlib, ...) are what imgcodecs resolves against, and
+            # they have to be listed or the link fails on their symbols.
+            "lib/libopencv_*.a",
+            "lib/opencv4/3rdparty/*.a",
         ],
     ),
-    hdrs = glob([paths.join(PREFIX, "include/opencv4/opencv2/**/*.h*")]),
-    includes = [paths.join(PREFIX, "include/opencv4")],
+    hdrs = glob([
+        paths.join(BREW_PREFIX, "include/opencv4/opencv2/**/*.h*"),
+        "include/opencv4/opencv2/**/*.h*",
+    ]),
+    includes = [
+        paths.join(BREW_PREFIX, "include/opencv4"),
+        "include/opencv4",
+    ],
+    # The Homebrew .dylib files carry these dependencies themselves; the static
+    # archives do not, so linking them leaves the frameworks OpenCV's own code
+    # calls into undefined. OpenCL is the one that bites first (core's
+    # opencl_core.cpp resolves the whole cl* API), and it is exactly what the
+    # previously shipped dylib linked too.
+    linkopts = [
+        "-framework OpenCL",
+        "-framework Accelerate",
+        "-framework AppKit",
+        "-framework AVFoundation",
+        "-framework CoreMedia",
+        "-framework CoreVideo",
+        "-framework CoreGraphics",
+        "-framework QuartzCore",
+        "-framework Cocoa",
+    ],
     linkstatic = 1,
     visibility = ["//visibility:public"],
 )
