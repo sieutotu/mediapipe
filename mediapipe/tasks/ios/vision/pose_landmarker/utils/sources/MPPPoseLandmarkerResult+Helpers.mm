@@ -113,7 +113,10 @@ using ::mediapipe::Packet;
   }
 
   const std::vector<Image> *segmentationMasks =
-      segmentationMasksPacket ? &(segmentationMasksPacket->Get<std::vector<Image>>()) : nullptr;
+      (segmentationMasksPacket && !segmentationMasksPacket->IsEmpty() &&
+       segmentationMasksPacket->ValidateAsType<std::vector<Image>>().ok())
+          ? &(segmentationMasksPacket->Get<std::vector<Image>>())
+          : nullptr;
 
   return [MPPPoseLandmarkerResult
       poseLandmarkerResultWithLandmarksProto:landmarksPacket

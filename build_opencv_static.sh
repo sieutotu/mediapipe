@@ -1,6 +1,12 @@
 #!/bin/bash
-# Static OpenCV for one arch. Static because libmediapipe_ffi.dylib ships
-# inside the app and must not depend on /opt/homebrew at runtime.
+# Static OpenCV for one arch. Static because the archives end up inside an app
+# and must not depend on /opt/homebrew at runtime.
+#
+# WITH_OPENEXR=OFF is not optional. Left on, cmake finds Homebrew's OpenEXR at
+# configure time and compiles grfmt_exr.cpp, but no static OpenEXR ends up in
+# 3rdparty/ to satisfy it. Nothing notices until the app force loads the graph
+# library, at which point the link dies on ~99 undefined Imf_3_4:: symbols from
+# an image codec nothing here ever uses.
 #
 # Usage:
 #   ./build_opencv_static.sh arm64
@@ -35,6 +41,7 @@ cmake "$SRC" \
   -DBUILD_LIST=core,imgproc,imgcodecs,calib3d,features2d,highgui,video,videoio \
   -DWITH_TBB=OFF -DWITH_OPENMP=OFF -DWITH_ITT=OFF \
   -DWITH_JASPER=OFF -DWITH_OPENJPEG=OFF -DWITH_WEBP=OFF \
+  -DWITH_OPENEXR=OFF \
   -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF \
   -DBUILD_DOCS=OFF -DBUILD_PROTOBUF=OFF -DOPENCV_GENERATE_PKGCONFIG=OFF \
   -DENABLE_NEON=$NEON -DCPU_BASELINE="" -DCPU_DISPATCH="" \

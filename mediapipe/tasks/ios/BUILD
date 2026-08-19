@@ -157,6 +157,18 @@ objc_library(
     alwayslink = 1,
 )
 
+VISION_CALCULATORS_AND_GRAPHS = [
+    dep
+    for dep in CALCULATORS_AND_GRAPHS
+    if "/audio/" not in dep and "/text/" not in dep
+]
+
+objc_library(
+    name = "MediaPipeVisionTaskGraphs",
+    deps = VISION_CALCULATORS_AND_GRAPHS,
+    alwayslink = 1,
+)
+
 strip_api_include_path_prefix(
     name = "strip_api_include_path",
     hdr_labels = [
@@ -287,6 +299,9 @@ mediapipe_static_xcframework(
 
 mediapipe_static_xcframework(
     name = "MediaPipeTasksVision_framework",
+    # The full list, not the vision-only one: avoid_deps says what to leave out,
+    # so narrowing it would pull the audio and text graphs *into* the framework.
+    # They belong in neither half — nothing in the vision API reaches them.
     avoid_deps = CALCULATORS_AND_GRAPHS,
     bundle_format = "framework",
     bundle_id = "com.google.mediapipe.tasks.vision",
@@ -357,15 +372,22 @@ mediapipe_static_xcframework(
 mediapipe_static_xcframework(
     name = "MediaPipeTaskGraphs_library",
     bundle_name = "MediaPipeTaskGraphs_library",
-    # macOS slices, matching MediaPipeTasksVision_framework. This library is the
-    # one the app force loads: `MediaPipeTaskGraphs` is `alwayslink = 1`, but
-    # that attribute does not survive packaging as a prebuilt archive, so the
-    # calculator registrations have to be kept alive with -force_load instead.
+    deps = [":MediaPipeTaskGraphs"],
+)
+
+mediapipe_static_xcframework(
+    name = "MediaPipeVisionTaskGraphs_library",
+    bundle_name = "MediaPipeVisionTaskGraphs_library",
+    # macOS slices, matching MediaPipeTasksVision_framework. This is the library
+    # the app force loads: `alwayslink = 1` above does not survive packaging as
+    # a prebuilt archive, so ld would otherwise drop every calculator
+    # registration — including the Metal inference calculator, which costs the
+    # GPU delegate with no error at all.
     macos = [
         "arm64",
         "x86_64",
     ],
-    deps = [":MediaPipeTaskGraphs"],
+    deps = [":MediaPipeVisionTaskGraphs"],
 )
 
 mediapipe_static_xcframework(

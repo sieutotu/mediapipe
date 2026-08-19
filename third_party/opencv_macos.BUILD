@@ -63,11 +63,17 @@ cc_library(
             paths.join(BREW_PREFIX, "lib/libopencv_video.dylib"),
             paths.join(BREW_PREFIX, "lib/libopencv_videoio.dylib"),
             # Static cmake install. The 3rdparty archives (libjpeg-turbo,
-            # libpng, zlib, ...) are what imgcodecs resolves against, and
-            # they have to be listed or the link fails on their symbols.
+            # libpng, ...) are what imgcodecs resolves against, and they have
+            # to be listed or the link fails on their symbols.
             "lib/libopencv_*.a",
             "lib/opencv4/3rdparty/*.a",
         ],
+        # OpenCV bundles its own zlib, and so does MediaPipe. Both end up in
+        # the graph library, and force loading it then makes them collide for
+        # real: 39 duplicate symbol errors, not warnings, because the two
+        # copies sit inside the same archive. Dropping OpenCV's leaves
+        # MediaPipe's to resolve both.
+        exclude = ["lib/opencv4/3rdparty/libzlib.a"],
     ),
     hdrs = glob([
         paths.join(BREW_PREFIX, "include/opencv4/opencv2/**/*.h*"),

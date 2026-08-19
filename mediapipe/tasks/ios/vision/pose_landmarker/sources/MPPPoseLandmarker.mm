@@ -57,8 +57,7 @@ static NSString *const kTaskName = @"poseLandmarker";
                                                                   .cppString]                   \
                          worldLandmarksPacket:outputPacketMap[kWorldLandmarksOutStreamName      \
                                                                   .cppString]                   \
-                      segmentationMasksPacket:&(outputPacketMap[kSegmentationMasksOutStreamName \
-                                                                    .cppString])])
+                      segmentationMasksPacket:(outputPacketMap.find(kSegmentationMasksOutStreamName.cppString) != outputPacketMap.end()) ? &(outputPacketMap[kSegmentationMasksOutStreamName.cppString]) : nullptr])
 
 @interface MPPPoseLandmarker () {
   /** iOS Vision Task Runner */
@@ -75,6 +74,17 @@ static NSString *const kTaskName = @"poseLandmarker";
 - (instancetype)initWithOptions:(MPPPoseLandmarkerOptions *)options error:(NSError **)error {
   self = [super init];
   if (self) {
+    NSMutableArray<NSString *> *outputStreams = [NSMutableArray arrayWithArray:@[
+      [NSString stringWithFormat:@"%@:%@", kPoseLandmarksTag, kPoseLandmarksOutStreamName],
+      [NSString
+          stringWithFormat:@"%@:%@", kWorldLandmarksTag, kWorldLandmarksOutStreamName],
+      [NSString stringWithFormat:@"%@:%@", kImageTag, kImageOutStreamName]
+    ]];
+    if (options.shouldOutputSegmentationMasks) {
+      [outputStreams addObject:[NSString stringWithFormat:@"%@:%@", kSegmentationMasksTag,
+                                                          kSegmentationMasksOutStreamName]];
+    }
+
     MPPTaskInfo *taskInfo = [[MPPTaskInfo alloc]
           initWithTaskName:kTaskName
              taskGraphName:kTaskGraphName
@@ -82,14 +92,7 @@ static NSString *const kTaskName = @"poseLandmarker";
                 [NSString stringWithFormat:@"%@:%@", kImageTag, kImageInStreamName],
                 [NSString stringWithFormat:@"%@:%@", kNormRectTag, kNormRectInStreamName]
               ]
-             outputStreams:@[
-               [NSString stringWithFormat:@"%@:%@", kPoseLandmarksTag, kPoseLandmarksOutStreamName],
-               [NSString
-                   stringWithFormat:@"%@:%@", kWorldLandmarksTag, kWorldLandmarksOutStreamName],
-               [NSString stringWithFormat:@"%@:%@", kSegmentationMasksTag,
-                                          kSegmentationMasksOutStreamName],
-               [NSString stringWithFormat:@"%@:%@", kImageTag, kImageOutStreamName]
-             ]
+             outputStreams:outputStreams
                taskOptions:options
         enableFlowLimiting:options.runningMode == MPPRunningModeLiveStream
                runningMode:MPPCoreRunningModeFromVisionRunningMode(options.runningMode)
